@@ -1,47 +1,68 @@
+# Compose 顶层键，所有服务的容器都列在它下面
 services:
+  # 服务名，容器间互访用这个名作 hostname
   db:
+    # PostgreSQL 16 + pgvector 扩展，提供 vector 类型、<<=> 余弦距离算子和 HNSW 索引——整个 RAG 的向量存储底座
     image: pgvector/pgvector:pg16
+    # 固定容器名，docker ps 里好认；代价是同一台机器跑多份项目会冲突
     container_name: kb-agent-db
+    # 首次启动初始化账号和库，明文硬编码是开发便利，生产必须改
     environment:
+<<<<<<< Updated upstream
       POSTGRES_USER: ${POSTGRES_USER:-change_me}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
       POSTGRES_DB: ${POSTGRES_DB:-kb_agent}
+=======
+      POSTGRES_USER: kb
+      POSTGRES_PASSWORD: kb
+      POSTGRES_DB: kb_agent
+    # 暴露到宿主机，本地 server 用 localhost:5432 连接；容器网络内其他服务用 db:5432
+>>>>>>> Stashed changes
     ports:
       - "5432:5432"
+    # 命名卷持久化，容器重建数据不丢；docker compose down -v 会连卷一起删，需警惕
     volumes:
       - pgdata:/var/lib/postgresql/data
+    # pg_isready -U kb -d kb_agent，每 5s 探一次、超时 3s、重试 10 次。这是给 server 的 condition: service_healthy 用的，保证 server 启动时库真正可用
     healthcheck:
+<<<<<<< Updated upstream
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-change_me} -d ${POSTGRES_DB:-kb_agent}"]
+=======
+      test: [ "CMD-SHELL", "pg_isready -U kb -d kb_agent" ]
+>>>>>>> Stashed changes
       interval: 5s
       timeout: 3s
       retries: 10
-
+      
+  # 缓存/会话
   redis:
     image: redis:7-alpine
     container_name: kb-agent-redis
     ports:
       - "6379:6379"
-
+  # Profile 开关
   # 全家桶一键起（W10 里程碑）：docker compose --profile full up --build
   # 日常开发只起 db + redis：docker compose up -d
   server:
     build: ./server
-    profiles: ["full"]
+    profiles: [ "full" ]
     env_file: ./server/.env
     ports:
       - "8787:8787"
     depends_on:
       db:
-        condition: service_healthy
+        # server 必须等 DB service_healthy 才启动，避免"数据库还没起来后端就崩了"
+        condition: service_healthy 
       redis:
+        # redis 只要求 service_started
         condition: service_started
 
   web:
     build: ./web
-    profiles: ["full"]
+    profiles: [ "full" ]
     ports:
       - "5173:80"
-    depends_on:
+    depends_on: # web 依赖 server 启动
       - server
 
 volumes:

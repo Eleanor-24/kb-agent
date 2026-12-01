@@ -9,21 +9,22 @@ export interface TextChunk {
   content: string;
   section: string;
 }
-
+// // 每块最大字符数
 const CHUNK_SIZE = 600; // 字符数，W4 可实验 300/600/900 对比召回
-const OVERLAP = 100;
+// // 相邻块重叠字符数
+const OVERLAP = 100; //  防止句子/语义恰好跨越切分点而丢失
 
 export function chunkMarkdown(md: string): TextChunk[] {
   const chunks: TextChunk[] = [];
 
   // 1. 按 ## 二级标题切节（面试题库天然一题一节）
-  const sections = md.split(/^##\s+/m).filter(Boolean);
+  const sections = md.split(/^##\s+/m).filter(Boolean); // 只匹配行首的二级标题，过滤掉空串
   let index = 0;
 
   for (const raw of sections) {
     const nl = raw.indexOf("\n");
-    const section = (nl > 0 ? raw.slice(0, nl) : raw.slice(0, 40)).trim();
-    const body = nl > 0 ? raw.slice(nl + 1) : "";
+    const section = (nl > 0 ? raw.slice(0, nl) : raw.slice(0, 40)).trim(); // 标题
+    const body = nl > 0 ? raw.slice(nl + 1) : ""; // 正文
     const text = body.trim();
     if (!text) continue;
 

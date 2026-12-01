@@ -1,7 +1,10 @@
+// server/prisma/schema.prisma — 数据库模型（API 的数据结构源头）
+
+// generator → 生成 prisma-client-js，后端代码 import { PrismaClient } from '@prisma/client' 靠它。
 generator client {
   provider = "prisma-client-js"
 }
-
+// datasource → 数据库是 PostgreSQL，连接串从环境变量 DATABASE_URL 读（对应 docker-compose 里的 db）。
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -12,6 +15,7 @@ datasource db {
 // 维度固定 1024：如果你的 embedding 模型维度不同（如 OpenAI text-embedding-3-small 是 1536），
 // 先改这里再重新 db push。
 
+// 上传的知识文档
 model Document {
   id        String   @id @default(uuid()) @db.Uuid
   title     String
@@ -20,19 +24,22 @@ model Document {
   createdAt DateTime @default(now())
   chunks    Chunk[]
 }
-
+// 文档切片 + 向量
 model Chunk {
   id         String   @id @default(uuid()) @db.Uuid
   documentId String   @db.Uuid
-  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  chunkIndex Int
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade) // 删除文档时，删除所有切片
+  chunkIndex Int // 第几片
   content    String
+  // Prisma 不认识 pgvector 类型，所以用 Unsupported 占位
+  // Prisma 的 CRUD API 读写不了这一列，向量写入/相似度检索走原生 SQL
   embedding  Unsupported("vector(1024)")?
   createdAt  DateTime @default(now())
 
   @@index([documentId])
 }
 
+//  聊天会话
 model Conversation {
   id        String    @id @default(uuid()) @db.Uuid
   title     String    @default("新会话")
@@ -40,13 +47,14 @@ model Conversation {
   messages  Message[]
 }
 
+// 单条消息
 model Message {
   id             String       @id @default(uuid()) @db.Uuid
   conversationId String       @db.Uuid
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   role           String // user | assistant
   content        String
-  citations      Json?   // 检索引用：[{index,title,score,snippet}]
+  citations      Json?   // 检索引用：[{index,title,score,snippet}] score 是相似度分数，snippet 是命中片段，index 对应 Chunk 的序号
   createdAt      DateTime     @default(now())
 
   @@index([conversationId])
@@ -55,12 +63,12 @@ model Message {
 // AI 可观测：每次模型调用的 token 记账 + 耗时，按 traceId 串联一轮 Agent 执行
 model UsageLog {
   id               Int      @id @default(autoincrement())
-  traceId          String
+  traceId          String  //  把一轮 Agent 执行的多个阶段串起来：intent（意图识别）→ retrieve（检索）→ generate（生成）
   stage            String // intent | retrieve | generate
   model            String
-  promptTokens     Int      @default(0)
-  completionTokens Int      @default(0)
-  latencyMs        Int      @default(0)
+  promptTokens     Int      @default(0) // 输入token
+  completionTokens Int      @default(0) // 输出token
+  latencyMs        Int      @default(0) // 耗时
   createdAt        DateTime @default(now())
 
   @@index([traceId])

@@ -3,6 +3,8 @@ dist/
 .env
 .env.*
 server/src/env.ts
+docs/experiments.md
+docs/LEARNING-PLAN.md
 *.log
 .DS_Store
 pgdata/

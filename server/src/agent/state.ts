@@ -1,3 +1,4 @@
+/** 数据层 */
 import { Annotation } from "@langchain/langgraph";
 import type { BaseMessage } from "@langchain/core/messages";
 import type { RetrievedChunk } from "../rag/retriever.js";

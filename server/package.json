@@ -9,12 +9,13 @@
     "db:push": "prisma db push",
     "db:vector": "tsx src/db/ensure-vector.ts",
     "db:setup": "npm run db:push && npm run db:vector",
-    "seed": "tsx src/scripts/seed.ts"
+    "seed": "tsx src/scripts/seed.ts",
+    "eval": "tsx src/scripts/eval.ts"
   },
   "dependencies": {
     "@langchain/core": "^0.3.30",
     "@langchain/langgraph": "^0.2.50",
-    "@langchain/openai": "^0.4.20",
+    "@langchain/openai": "^0.4.9",
     "@prisma/client": "^5.22.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
