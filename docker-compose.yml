@@ -1,0 +1,48 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: kb-agent-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-change_me}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-kb_agent}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-change_me} -d ${POSTGRES_DB:-kb_agent}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: kb-agent-redis
+    ports:
+      - "6379:6379"
+
+  # 全家桶一键起（W10 里程碑）：docker compose --profile full up --build
+  # 日常开发只起 db + redis：docker compose up -d
+  server:
+    build: ./server
+    profiles: ["full"]
+    env_file: ./server/.env
+    ports:
+      - "8787:8787"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  web:
+    build: ./web
+    profiles: ["full"]
+    ports:
+      - "5173:80"
+    depends_on:
+      - server
+
+volumes:
+  pgdata:

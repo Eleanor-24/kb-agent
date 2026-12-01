@@ -1,0 +1,68 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 说明：embedding 向量列用 Unsupported 声明——Prisma 不原生支持 pgvector，
+// 该列的写入与检索走 $queryRaw 原生 SQL（见 src/rag/retriever.ts）。
+// 维度固定 1024：如果你的 embedding 模型维度不同（如 OpenAI text-embedding-3-small 是 1536），
+// 先改这里再重新 db push。
+
+model Document {
+  id        String   @id @default(uuid()) @db.Uuid
+  title     String
+  source    String   @default("md")
+  content   String
+  createdAt DateTime @default(now())
+  chunks    Chunk[]
+}
+
+model Chunk {
+  id         String   @id @default(uuid()) @db.Uuid
+  documentId String   @db.Uuid
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunkIndex Int
+  content    String
+  embedding  Unsupported("vector(1024)")?
+  createdAt  DateTime @default(now())
+
+  @@index([documentId])
+}
+
+model Conversation {
+  id        String    @id @default(uuid()) @db.Uuid
+  title     String    @default("新会话")
+  createdAt DateTime  @default(now())
+  messages  Message[]
+}
+
+model Message {
+  id             String       @id @default(uuid()) @db.Uuid
+  conversationId String       @db.Uuid
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // user | assistant
+  content        String
+  citations      Json?   // 检索引用：[{index,title,score,snippet}]
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId])
+}
+
+// AI 可观测：每次模型调用的 token 记账 + 耗时，按 traceId 串联一轮 Agent 执行
+model UsageLog {
+  id               Int      @id @default(autoincrement())
+  traceId          String
+  stage            String // intent | retrieve | generate
+  model            String
+  promptTokens     Int      @default(0)
+  completionTokens Int      @default(0)
+  latencyMs        Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  @@index([traceId])
+  @@index([createdAt])
+}
